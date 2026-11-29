@@ -1,7 +1,8 @@
 #Requires -RunAsAdministrator
 <#
-  One-time setup. Run from an elevated PowerShell WHILE CS2 IS RUNNING (that is how it finds
-  the exact cs2.exe path), or pass -Cs2Path "...\game\bin\win64\cs2.exe".
+  One-time setup. Run from an elevated PowerShell.
+  cs2.exe is looked up in your Steam libraries, then in a running CS2;
+  or pass it yourself with -Cs2Path "...\game\bin\win64\cs2.exe".
 
     powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1
     powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1 -Smt on -DisableCores 0 -DelaySeconds 60
@@ -61,13 +62,27 @@ if ($Mask -eq 0) { throw 'Mask is empty.' }
 $cpuList = (0..63 | Where-Object { $Mask -band (1L -shl $_) }) -join ','
 Write-Host ('Mask    : 0x{0:X}  (logical CPUs {1})' -f $Mask, $cpuList)
 
-# --- 2. Exact cs2.exe path (the event filter is an exact string match) -------------------------
+# --- 2. Exact cs2.exe path (the event filter matches the full path; letter case does not matter) --
 if (-not $Cs2Path) {
-    $p = Get-Process -Name cs2 -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $p) { throw 'Start CS2 first, or pass -Cs2Path "...\game\bin\win64\cs2.exe".' }
-    $Cs2Path = $p.Path
+    # Steam libraries: the main Steam folder, plus any listed in libraryfolders.vdf
+    $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    if (-not $steam) { $steam = "${env:ProgramFiles(x86)}\Steam" }
+    $libraries = @($steam)
+    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path -LiteralPath $vdf) {
+        $libraries += [regex]::Matches((Get-Content -Raw -LiteralPath $vdf), '"path"\s+"([^"]+)"') |
+            ForEach-Object { $_.Groups[1].Value -replace '\\\\', '\' }
+    }
+    $Cs2Path = $libraries |
+        ForEach-Object { Join-Path $_ 'steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
+if (-not $Cs2Path) {
+    $Cs2Path = (Get-Process -Name cs2 -ErrorAction SilentlyContinue | Select-Object -First 1).Path
+}
+if (-not $Cs2Path) { throw 'cs2.exe not found. Start CS2 and rerun, or pass -Cs2Path "...\game\bin\win64\cs2.exe".' }
 if (-not (Test-Path -LiteralPath $Cs2Path)) { throw "Not found: $Cs2Path" }
+$Cs2Path = [IO.Path]::GetFullPath($Cs2Path)   # forward slashes from the registry -> backslashes
 Write-Host "cs2.exe : $Cs2Path"
 
 # --- 3. Copy the worker script ------------------------------------------------------------------
