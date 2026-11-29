@@ -8,7 +8,8 @@
 
   Options:
     -Smt          off (default) = one thread per core;  on = both threads of every core
-    -DisableCores 0,1 (default) = physical cores left to the OS (comma list, or none)
+    -DisableCores 0,1 (default) = logical CPUs left to the OS (comma list, or none);
+                                  0,1 = both threads of physical core 0
     -Mask         0x...         = skip the options above and use this exact mask
 
   How it works:
@@ -40,7 +41,7 @@ if ($Mask -eq 0) {
     if ($threads -gt 64) { throw 'More than 64 threads (multiple processor groups) - pass -Mask yourself.' }
 
     $disabled = @($DisableCores -split ',' | Where-Object { $_ -ne 'none' } | ForEach-Object { [int]$_ })
-    $disabled | Where-Object { $_ -ge $cores } | ForEach-Object { throw "No core $_ (cores are 0-$($cores - 1))." }
+    $disabled | Where-Object { $_ -ge $threads } | ForEach-Object { throw "No logical CPU $_ (CPUs are 0-$($threads - 1))." }
 
     # Windows numbers logical CPUs core by core; an SMT core gets two adjacent numbers (CPU 0,1 = core 0).
     # SMT cores come first (on Intel hybrid chips: P-cores), single-thread cores (E-cores) after them.
@@ -49,12 +50,12 @@ if ($Mask -eq 0) {
     for ($core = 0; $core -lt $cores; $core++) {
         $threadCount = if ($core -lt $smtCores) { 2 } else { 1 }
         for ($thread = 0; $thread -lt $threadCount; $thread++) {
-            $skip = ($disabled -contains $core) -or ($thread -eq 1 -and $Smt -eq 'off')
+            $skip = ($disabled -contains $cpuIndex) -or ($thread -eq 1 -and $Smt -eq 'off')
             if (-not $skip) { $Mask = $Mask -bor (1L -shl $cpuIndex) }
             $cpuIndex++
         }
     }
-    Write-Host "Options : SMT $Smt, disabled cores $DisableCores"
+    Write-Host "Options : SMT $Smt, disabled logical CPUs $DisableCores"
 }
 if ($Mask -eq 0) { throw 'Mask is empty.' }
 $cpuList = (0..63 | Where-Object { $Mask -band (1L -shl $_) }) -join ','
