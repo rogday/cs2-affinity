@@ -31,14 +31,13 @@ The installer prints what it detected and the mask it chose:
 
 ```
 CPU     : 8 cores / 16 threads
-Options : SMT off, disabled logical CPUs 0,1
 Mask    : 0x5554  (logical CPUs 2,4,6,8,10,12,14)
 cs2.exe : c:\program files (x86)\steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe
-Audit   : process-creation auditing turned on
-Installed. Runs as PC\you (non-elevated), 120s after cs2.exe starts.
+Audit   : turned on
+Installed as PC\you. Start CS2, wait 120s, then check C:\Users\you\AppData\Local\CS2Affinity\cs2-affinity.log
 ```
 
-Start CS2, wait for the delay, then check `%LOCALAPPDATA%\CS2Affinity\cs2-affinity.log`:
+The log should then show:
 
 ```
 2026-11-29T20:14:05  PID 12345: affinity set to 0x5554

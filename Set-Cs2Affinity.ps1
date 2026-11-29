@@ -1,15 +1,12 @@
-# Set-Cs2Affinity.ps1
-# Started by the "CS2 Affinity" scheduled task (already delayed after cs2.exe launched),
-# with the mask the installer calculated. Sets it once and exits. Runs as you, not elevated.
-# Only access requested on cs2: PROCESS_SET_INFORMATION (same as Task Manager / Process Lasso).
-
+# Run by the "CS2 Affinity" task after the delay, as you (not elevated), with the installer's mask.
+# Sets the affinity once and exits; only needs PROCESS_SET_INFORMATION on cs2, like Task Manager.
 param([Parameter(Mandatory)][Int64]$Mask)
 
 $log = Join-Path $PSScriptRoot 'cs2-affinity.log'
 function Write-Log([string]$m) { "$(Get-Date -Format s)  $m" | Add-Content -Path $log -Encoding UTF8 }
 
-$procs = @(Get-Process -Name cs2 -ErrorAction SilentlyContinue)
-if ($procs.Count -eq 0) { Write-Log 'cs2 not running (closed during the delay?)'; exit 0 }
+$procs = @(Get-Process cs2 -ErrorAction SilentlyContinue)
+if (-not $procs) { Write-Log 'cs2 not running (closed during the delay?)'; exit }
 
 foreach ($p in $procs) {
     try {
