@@ -90,8 +90,23 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item -Force -LiteralPath (Join-Path $PSScriptRoot 'Set-Cs2Affinity.ps1') -Destination $Worker
 
 # --- 4. Process-creation auditing (Security event 4688) -----------------------------------------
-auditpol /set /subcategory:$AuditGuid /success:enable | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'auditpol failed' }
+# Turn it on only if it is off, and leave a marker so the uninstaller reverts only our own change.
+# (auditpol /backup writes a numeric "Setting Value", so this works on any Windows language.)
+$marker = Join-Path $InstallDir 'audit-enabled-by-installer'
+$backup = Join-Path $env:TEMP 'cs2affinity-auditpol.csv'
+auditpol /backup /file:$backup | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'auditpol /backup failed' }
+$row = Import-Csv -LiteralPath $backup | Where-Object { $_.'Subcategory GUID'.Trim('{}') -eq $AuditGuid.Trim('{}') }
+Remove-Item -LiteralPath $backup
+
+if ($row -and ([int]$row.'Setting Value' -band 1)) {
+    Write-Host 'Audit   : process-creation auditing was already on'
+} else {
+    auditpol /set /subcategory:$AuditGuid /success:enable | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'auditpol /set failed' }
+    New-Item -ItemType File -Force -Path $marker | Out-Null
+    Write-Host 'Audit   : process-creation auditing turned on'
+}
 
 # --- 5. Register the task from the XML template -------------------------------------------------
 $user  = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
