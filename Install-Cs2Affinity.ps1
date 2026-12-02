@@ -3,15 +3,15 @@
   One-time setup, run as admin. See README.md.
 
     powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1
-    powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1 -Smt on -DisableCores 0 -DelaySeconds 60
+    powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1 -Smt off -DisableCores 0 -DelaySeconds 60
 
-    -Smt          off (default) = one thread per core;  on = both threads of every core
+    -Smt          on (default)  = both threads of every core;  off = one thread per core
     -DisableCores 0,1 (default) = logical CPUs left to the OS (comma list, or none)
     -Mask         0x...         = use this exact mask instead
     -Cs2Path      "...\cs2.exe" = if it is not in a Steam library
 #>
 param(
-    [ValidateSet('on', 'off')][string]$Smt = 'off',
+    [ValidateSet('on', 'off')][string]$Smt = 'on',
     [ValidatePattern('^(none|\d+(,\d+)*)$')][string]$DisableCores = '0,1',
     [int]$DelaySeconds = 120,
     [string]$Cs2Path,

@@ -5,13 +5,13 @@ any app running in the background. Windows' own Task Scheduler does the work, an
 
 ## Defaults
 
-- **SMT / Hyper-Threading off for CS2**: CS2 gets one thread per physical core.
+- **SMT / Hyper-Threading on for CS2**: CS2 gets both threads of every physical core.
 - **Physical core 0 left to Windows**: logical CPUs 0 and 1 (both threads of core 0) are not used by CS2.
 - **Applied 120 s after cs2.exe starts**, so the game can finish launching first.
 
 The installer detects your core and thread count, so this works on any CPU.
-On an 8-core / 16-thread CPU (e.g. Ryzen 7 7800X3D) the defaults give mask `0x5554`:
-CS2 runs on logical CPUs 2, 4, 6, 8, 10, 12, 14.
+On an 8-core / 16-thread CPU (e.g. Ryzen 7 7800X3D) the defaults give mask `0xFFFC`:
+CS2 runs on logical CPUs 2–15.
 
 ## Install
 
@@ -30,7 +30,7 @@ CS2 does not need to be running; it is found in your Steam libraries. The instal
 
 ```
 CPU     : 8 cores / 16 threads
-Mask    : 0x5554  (logical CPUs 2,4,6,8,10,12,14)
+Mask    : 0xFFFC  (logical CPUs 2,3,4,5,6,7,8,9,10,11,12,13,14,15)
 cs2.exe : c:\program files (x86)\steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe
 Audit   : turned on
 Installed as PC\you. Start CS2, wait 120s, then check C:\Users\you\AppData\Local\CS2Affinity\cs2-affinity.log
@@ -39,7 +39,7 @@ Installed as PC\you. Start CS2, wait 120s, then check C:\Users\you\AppData\Local
 To check it works, start CS2, wait 2 minutes, and open the log. It should say:
 
 ```
-2026-11-29T20:14:05  PID 12345: affinity set to 0x5554
+2026-11-29T20:14:05  PID 12345: affinity set to 0xFFFC
 ```
 
 You can also confirm it in Task Manager → Details → right-click `cs2.exe` → *Set affinity*.
@@ -49,12 +49,12 @@ You can also confirm it in Task Manager → Details → right-click `cs2.exe` �
 Run the installer again with the options you want. It replaces the previous setup.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1 -Smt on -DisableCores none -DelaySeconds 60
+powershell -ExecutionPolicy Bypass -File .\Install-Cs2Affinity.ps1 -Smt off -DisableCores none -DelaySeconds 60
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
-| `-Smt on` / `off` | `off` | `off`: CS2 gets one thread per core. `on`: both threads of every core. |
+| `-Smt on` / `off` | `on` | `on`: both threads of every core. `off`: CS2 gets one thread per core. |
 | `-DisableCores` | `0,1` | Logical CPUs CS2 must not use, comma-separated, or `none`. `0,1` = both threads of physical core 0. |
 | `-DelaySeconds` | `120` | Seconds after cs2.exe starts before the affinity is set. |
 | `-Mask` | auto | Use this exact mask (e.g. `0xF0`) and ignore `-Smt` / `-DisableCores`. |
@@ -64,10 +64,11 @@ Examples on an 8-core / 16-thread CPU:
 
 | Options | Mask | CS2 runs on logical CPUs |
 |---|---|---|
-| *(defaults)* | `0x5554` | 2, 4, 6, 8, 10, 12, 14 |
-| `-Smt on` | `0xFFFC` | 2–15 |
-| `-DisableCores none` | `0x5555` | 0, 2, 4, 6, 8, 10, 12, 14 |
-| `-Smt on -DisableCores 0,1,2,3` | `0xFFF0` | 4–15 |
+| *(defaults)* | `0xFFFC` | 2–15 |
+| `-Smt off` | `0x5554` | 2, 4, 6, 8, 10, 12, 14 |
+| `-DisableCores none` | `0xFFFF` | 0–15 |
+| `-Smt off -DisableCores none` | `0x5555` | 0, 2, 4, 6, 8, 10, 12, 14 |
+| `-DisableCores 0,1,2,3` | `0xFFF0` | 4–15 |
 | `-Mask 0xF0` | `0xF0` | 4–7 |
 
 ## Uninstall
@@ -100,7 +101,7 @@ numbers: CPU 0 and 1 are physical core 0, CPU 2 and 3 are core 1, and so on. On 
 the P-cores (with Hyper-Threading) come first and the single-thread E-cores after them; the
 installer accounts for that.
 
-It takes every core's first thread (plus the second if `-Smt on`), then removes the CPUs in
+It takes both threads of every core (only the first if `-Smt off`), then removes the CPUs in
 `-DisableCores`. CPUs with more than 64 threads are not handled automatically; use `-Mask`.
 
 ### Where cs2.exe is found
